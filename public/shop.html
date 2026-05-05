@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShopZone - Your Store</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="./css/shop.css">
+</head>
+<body>
+    <!-- Header -->
+    <header>
+        <div class="header-content">
+            <a href="/shop.html" class="logo">
+                <i class="fas fa-shopping-bag"></i> ShopZone
+            </a>
+            <nav class="nav-links">
+                <a class="nav-link" onclick="showHome()">
+                    <i class="fas fa-home"></i> Home
+                </a>
+                <a class="nav-link" onclick="showOrders()">
+                    <i class="fas fa-box"></i> My Orders
+                </a>
+            </nav>
+            <div class="user-menu">
+                <button class="orders-btn" onclick="showOrders()">
+                    <i class="fas fa-box"></i> Orders
+                </button>
+                <button class="cart-btn" onclick="toggleCart()">
+                    <i class="fas fa-shopping-cart"></i> Cart
+                    <span class="cart-badge" id="cartBadge">0</span>
+                </button>
+                <span class="user-email" id="userEmail"></span>
+                <button class="logout-btn" onclick="logout()">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main>
+        <!-- Products Section -->
+        <div id="productsSection">
+            <h1 class="page-title">🛍️ Welcome to ShopZone</h1>
+
+            <section class="products-section">
+                <div class="section-header">
+                    <h2 class="section-title">Featured Products</h2>
+                    <div class="category-filter">
+                        <button class="category-btn active" onclick="filterProducts('all')">All</button>
+                        <button class="category-btn" onclick="filterProducts('Electronics')">Electronics</button>
+                        <button class="category-btn" onclick="filterProducts('Sports')">Sports</button>
+                        <button class="category-btn" onclick="filterProducts('Accessories')">Accessories</button>
+                    </div>
+                </div>
+                <div class="products-grid" id="productsGrid">
+                    <!-- Products will be loaded here -->
+                </div>
+            </section>
+        </div>
+
+        <!-- Orders Section -->
+        <div id="ordersSection" class="orders-section">
+            <h1 class="page-title">📋 My Orders</h1>
+            <div id="ordersList">
+                <!-- Orders will be loaded here -->
+            </div>
+        </div>
+    </main>
+
+    <!-- Cart Modal -->
+    <div class="modal-overlay" id="cartModal">
+        <div class="cart-modal">
+            <div class="modal-header">
+                <h2 class="modal-title" id="modalTitle">
+                    <i class="fas fa-shopping-cart"></i> Your Cart
+                </h2>
+                <button class="close-modal" onclick="toggleCart()">×</button>
+            </div>
+
+            <!-- Cart Items View -->
+            <div id="cartView">
+                <div class="cart-items" id="cartItems">
+                    <!-- Cart items will be loaded here -->
+                </div>
+                <div class="cart-footer" id="cartFooter">
+                    <div class="cart-total">
+                        <span class="total-label">Total:</span>
+                        <span class="total-amount" id="cartTotal">$0.00</span>
+                    </div>
+                    <button class="checkout-btn" onclick="showCheckout()">
+                        <i class="fas fa-credit-card"></i> Proceed to Checkout
+                    </button>
+                    <button class="clear-cart-btn" onclick="clearCart()">
+                        <i class="fas fa-trash"></i> Clear Cart
+                    </button>
+                </div>
+            </div>
+
+            <!-- Checkout Form -->
+            <div class="checkout-form" id="checkoutForm">
+                <h3 style="margin-bottom: 20px; color: var(--dark);">
+                    <i class="fas fa-shipping-fast"></i> Delivery Information
+                </h3>
+                
+                <div class="form-group">
+                    <label><i class="fas fa-user"></i> Full Name *</label>
+                    <input type="text" id="checkoutName" placeholder="Enter your full name" required>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label><i class="fas fa-phone"></i> Phone Number *</label>
+                        <input type="tel" id="checkoutPhone" placeholder="Enter phone number" required>
+                    </div>
+                    <div class="form-group">
+                        <label><i class="fas fa-dollar-sign"></i> Total Amount</label>
+                        <input type="text" id="checkoutTotal" readonly style="background: #f0f5ff;">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label><i class="fas fa-map-marker-alt"></i> Delivery Address *</label>
+                    <textarea id="checkoutAddress" placeholder="Enter your full address" required></textarea>
+                </div>
+
+                <div class="checkout-actions">
+                    <button class="btn-back" onclick="showCartItems()">
+                        <i class="fas fa-arrow-left"></i> Back
+                    </button>
+                    <button class="btn-submit" onclick="submitOrder()">
+                        <i class="fas fa-check"></i> Place Order
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+    <script>
+        let currentUser = null;
+        let products = [];
+        let cart = [];
+
+        // Check if user is logged in
+        function checkAuth() {
+            const user = localStorage.getItem('shopzone_user');
+            if (!user) {
+                window.location.href = '/index.html';
+                return;
+            }
+            currentUser = JSON.parse(user);
+            document.getElementById('userEmail').textContent = currentUser.email;
+            
+            // Load cart from localStorage
+            const savedCart = localStorage.getItem('shopzone_cart_' + currentUser.email);
+            if (savedCart) {
+                cart = JSON.parse(savedCart);
+            }
+            
+            loadProducts();
+            updateCartUI();
+        }
+
+        // Save cart to localStorage
+        function saveCart() {
+            if (currentUser) {
+                localStorage.setItem('shopzone_cart_' + currentUser.email, JSON.stringify(cart));
+            }
+        }
+
+        // Load products from API
+        async function loadProducts() {
+            try {
+                const response = await fetch('/products');
+                products = await response.json();
+                renderProducts(products);
+            } catch (error) {
+                showToast('Failed to load products', 'error');
+            }
+        }
+
+        // Render products
+        function renderProducts(productsToRender) {
+            const grid = document.getElementById('productsGrid');
+            grid.innerHTML = productsToRender.map(product => `
+                <div class="product-card">
+                    <div class="product-img-container">
+                        <img src="${product.image}" alt="${product.name}" class="product-image" onerror="this.src='https://via.placeholder.com/400x220?text=No+Image'">
+                    </div>
+                    <div class="product-info">
+                        <div class="product-category">${product.category}</div>
+                        <h3 class="product-name">${product.name}</h3>
+                        <p class="product-description">${product.description}</p>
+                        <div class="product-footer">
+                            <span class="product-price">${parseFloat(product.price).toFixed(3)} TND</span>
+                            <span class="product-stock">${product.stock} in stock</span>
+                        </div>
+                        <button class="add-to-cart-btn" onclick="addToCart(${product.id})">
+                            <i class="fas fa-cart-plus"></i> Add to Cart
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Filter products by category
+        function filterProducts(category) {
+            const buttons = document.querySelectorAll('.category-btn');
+            buttons.forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+
+            if (category === 'all') {
+                renderProducts(products);
+            } else {
+                const filtered = products.filter(p => p.category === category);
+                renderProducts(filtered);
+            }
+        }
+
+        // Add to cart - uses localStorage
+        function addToCart(productId) {
+            const product = products.find(p => p.id === productId);
+            if (!product) return;
+            
+            const existingItem = cart.find(item => item.productId === productId);
+            if (existingItem) {
+                existingItem.quantity += 1;
+            } else {
+                cart.push({
+                    productId: product.id,
+                    name: product.name,
+                    price: product.price,
+                    image: product.image,
+                    quantity: 1
+                });
+            }
+            
+            saveCart();
+            updateCartUI();
+            showToast('🎉 Product added to cart!', 'success');
+        }
+
+        // Load cart from localStorage
+        async function loadCart() {
+            // Cart is already loaded from localStorage in checkAuth
+            updateCartUI();
+        }
+
+        // Update cart UI
+        function updateCartUI() {
+            const badge = document.getElementById('cartBadge');
+            const itemsContainer = document.getElementById('cartItems');
+            const totalElement = document.getElementById('cartTotal');
+            const footer = document.getElementById('cartFooter');
+
+            const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+            const total = cart.reduce((sum, item) => sum + (parseFloat(item.price) * item.quantity), 0);
+
+            badge.textContent = totalItems;
+            totalElement.textContent = `${total.toFixed(3)} TND`;
+
+            if (cart.length === 0) {
+                itemsContainer.innerHTML = `
+                    <div class="empty-cart">
+                        <div class="empty-cart-icon">🛒</div>
+                        <p style="font-size: 1.1rem; margin-bottom: 10px;">Your cart is empty</p>
+                        <p>Add some products to get started!</p>
+                    </div>
+                `;
+                footer.style.display = 'none';
+            } else {
+                footer.style.display = 'block';
+                itemsContainer.innerHTML = cart.map(item => `
+                    <div class="cart-item">
+                        <img src="${item.image}" alt="${item.name}" class="cart-item-image" onerror="this.src='https://via.placeholder.com/80x80?text=No+Image'">
+                        <div class="cart-item-info">
+                            <div class="cart-item-name">${item.name}</div>
+                            <div class="cart-item-price">${parseFloat(item.price).toFixed(3)} TND</div>
+                            <div class="quantity-controls">
+                                <button class="qty-btn" onclick="updateQuantity(${item.productId}, ${item.quantity - 1})">-</button>
+                                <span class="qty-value">${item.quantity}</span>
+                                <button class="qty-btn" onclick="updateQuantity(${item.productId}, ${item.quantity + 1})">+</button>
+                                <button class="remove-item" onclick="removeFromCart(${item.productId})">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        // Update quantity
+        async function updateQuantity(productId, quantity) {
+            if (quantity <= 0) {
+                removeFromCart(productId);
+                return;
+            }
+            const item = cart.find(i => i.productId === productId);
+            if (item) {
+                item.quantity = quantity;
+                saveCart();
+                updateCartUI();
+            }
+        }
+
+        // Remove from cart
+        function removeFromCart(productId) {
+            cart = cart.filter(item => item.productId !== productId);
+            saveCart();
+            updateCartUI();
+            showToast('🗑️ Item removed from cart', 'success');
+        }
+
+        // Clear cart
+        function clearCart() {
+            cart = [];
+            saveCart();
+            updateCartUI();
+            showToast('🧹 Cart cleared', 'success');
+        }
+
+        // Toggle cart modal
+        function toggleCart() {
+            const modal = document.getElementById('cartModal');
+            modal.classList.toggle('show');
+            if (modal.classList.contains('show')) {
+                showCartItems();
+            }
+        }
+
+        // Show cart items
+        function showCartItems() {
+            document.getElementById('cartView').style.display = 'block';
+            document.getElementById('checkoutForm').classList.remove('show');
+            document.getElementById('modalTitle').innerHTML = '<i class="fas fa-shopping-cart"></i> Your Cart';
+        }
+
+        // Show checkout form
+        function showCheckout() {
+            if (cart.length === 0) {
+                showToast('Your cart is empty', 'error');
+                return;
+            }
+            
+            const total = cart.reduce((sum, item) => sum + (parseFloat(item.price) * item.quantity), 0);
+            document.getElementById('checkoutTotal').value = `${total.toFixed(3)} TND`;
+            
+            // Pre-fill if user has info
+            if (currentUser.name) document.getElementById('checkoutName').value = currentUser.name;
+            if (currentUser.phone) document.getElementById('checkoutPhone').value = currentUser.phone;
+            if (currentUser.address) document.getElementById('checkoutAddress').value = currentUser.address;
+            
+            document.getElementById('cartView').style.display = 'none';
+            document.getElementById('checkoutForm').classList.add('show');
+            document.getElementById('modalTitle').innerHTML = '<i class="fas fa-shipping-fast"></i> Checkout';
+        }
+
+        // Submit order
+        async function submitOrder() {
+            const customerName = document.getElementById('checkoutName').value.trim();
+            const phone = document.getElementById('checkoutPhone').value.trim();
+            const address = document.getElementById('checkoutAddress').value.trim();
+            
+            if (!customerName || !phone || !address) {
+                showToast('Please fill all required fields', 'error');
+                return;
+            }
+
+            const total = cart.reduce((sum, item) => sum + (parseFloat(item.price) * item.quantity), 0);
+
+            try {
+                const response = await fetch('/orders', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        userId: currentUser.userId,
+                        customerName,
+                        phone,
+                        address,
+                        items: cart,
+                        total
+                    })
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showToast('🎉 Order placed successfully!', 'success');
+                    // Clear cart
+                    cart = [];
+                    updateCartUI();
+                    toggleCart();
+                    // Update user info in localStorage
+                    currentUser.name = customerName;
+                    currentUser.phone = phone;
+                    currentUser.address = address;
+                    localStorage.setItem('shopzone_user', JSON.stringify(currentUser));
+                } else {
+                    showToast(data.message, 'error');
+                }
+            } catch (error) {
+                showToast('Failed to place order', 'error');
+            }
+        }
+
+        // Show orders
+        async function showOrders() {
+            document.getElementById('productsSection').style.display = 'none';
+            document.getElementById('ordersSection').classList.add('show');
+            
+            try {
+                const response = await fetch(`/orders/user/${currentUser.userId}`);
+                const orders = await response.json();
+                
+                const ordersList = document.getElementById('ordersList');
+                
+                if (!orders || orders.length === 0) {
+                    ordersList.innerHTML = `
+                        <div class="empty-cart">
+                            <div class="empty-cart-icon">📋</div>
+                            <p style="font-size: 1.1rem; margin-bottom: 10px;">No orders yet</p>
+                            <p>Start shopping to see your orders here!</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                ordersList.innerHTML = orders.map(order => `
+                    <div class="order-card">
+                        <div class="order-header">
+                            <span class="order-id">Order #${order.id}</span>
+                            <span class="order-status status-${order.status}">${order.status}</span>
+                        </div>
+                        <div class="order-info">
+                            <p><i class="fas fa-user"></i> <strong>Name:</strong> ${order.customerName}</p>
+                            <p><i class="fas fa-phone"></i> <strong>Phone:</strong> ${order.phone}</p>
+                            <p><i class="fas fa-map-marker-alt"></i> <strong>Address:</strong> ${order.address}</p>
+                            <p><i class="fas fa-calendar"></i> <strong>Date:</strong> ${new Date(order.createdAt).toLocaleDateString()}</p>
+                        </div>
+                        <div class="order-items">
+                            ${order.items ? order.items.map(item => `
+                                <div class="order-item">
+                                    <span>${item.productName} x${item.quantity}</span>
+                                    <span>${(parseFloat(item.price) * item.quantity).toFixed(3)} TND</span>
+                                </div>
+                            `).join('') : ''}
+                        </div>
+                        <div class="order-total">
+                            <span>Total:</span>
+                            <span>${parseFloat(order.total).toFixed(3)} TND</span>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                showToast('Failed to load orders', 'error');
+            }
+        }
+
+        // Show home
+        function showHome() {
+            document.getElementById('productsSection').style.display = 'block';
+            document.getElementById('ordersSection').classList.remove('show');
+        }
+
+        // Show toast
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            toast.innerHTML = `<i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'}"></i> ${message}`;
+            toast.className = `toast show ${type}`;
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        // Logout
+        function logout() {
+            localStorage.removeItem('shopzone_user');
+            window.location.href = '/index.html';
+        }
+
+        // Close modal when clicking outside
+        document.getElementById('cartModal').addEventListener('click', (e) => {
+            if (e.target.id === 'cartModal') {
+                toggleCart();
+            }
+        });
+
+        // Initialize
+        checkAuth();
+    </script>
+</body>
+</html>
